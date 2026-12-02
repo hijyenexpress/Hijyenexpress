@@ -9,10 +9,8 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script src="firebase-config.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="supabase-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -244,7 +242,7 @@ const AUXC=['users','invites'];
 const S={};COLS.forEach(c=>S[c]=[]);S.users=[];S.invites=[];
 let db=null,conn='wait';
 let me='',canAdmin=true,userApi=null;const names={};
-let auth=null,myRole='admin',unsubs=[];const needNames=()=>{};
+let auth=null,myRole='admin';const needNames=()=>{};
 const who=id=>id?(S.users.find(u=>u.id===id)?.name||(id===me?'Siz':'Ekip üyesi')):'—';
 const DEF={name:'PowerX',phone:'',target:0,controlDays:14,services:[{name:'Komple PPF',price:35000,w:5},{name:'Ön Paket PPF',price:15000,w:5},{name:'Cam Filmi',price:6000,w:3},{name:'Seramik Kaplama',price:12000,w:2},{name:'Renk Değişimi Folyo',price:45000,w:3},{name:'Detaylı Temizlik',price:2500,w:0}],defaultW:10,films:['3M','Llumar','STEK','XPEL'],incomeCats:['İş ödemesi','Ürün satışı','Perakende','Diğer gelir'],expenseCats:['Malzeme / folyo','Kira','Fatura','Personel','Vergi / SGK','Yemek','Yakıt','Reklam','Kart komisyonu','Diğer gider'],accounts:[],commission:0,dailyHours:9,otWeek:1.5,otSun:2,otHoliday:2,address:'',tax:''};
 const CFG=()=>({...DEF,...(S.meta.find(m=>m.id==='settings')||{})});
@@ -252,7 +250,7 @@ const LK='powerx-v1';
 const loadLocal=()=>{try{const o=JSON.parse(localStorage.getItem(LK)||'{}');COLS.forEach(c=>S[c]=Array.isArray(o[c])?o[c]:[])}catch(e){}};
 const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}};
 const Q={};const enq=(k,fn)=>(Q[k]=(Q[k]||Promise.resolve()).then(fn).catch(fail));
-function fail(e){console.warn(e);const c=e&&e.code;toast(c==='permission-denied'?'Bu işlem için yetkiniz yok.':c==='resource-exhausted'?'Firebase günlük ücretsiz kotası doldu; yarın düzelir.':c==='quota_exceeded'?'Veritabanı dolu: eski kayıtları silin.':c==='invalid_argument'?'Kaydetme yetkiniz yok ya da kayıt geçersiz.':'Kaydedilemedi, bağlantıyı kontrol edin.')}
+function fail(e){console.warn(e);const c=e&&e.code;toast(c==='permission-denied'?'Bu işlem için yetkiniz yok.':c==='resource-exhausted'?'Sunucu yoğun; biraz sonra tekrar deneyin.':c==='quota_exceeded'?'Veritabanı dolu: eski kayıtları silin.':c==='invalid_argument'?'Kaydetme yetkiniz yok ya da kayıt geçersiz.':'Kaydedilemedi, bağlantıyı kontrol edin.')}
 function put(col,obj,silent){obj.updatedAt=Date.now();const i=S[col].findIndex(x=>x.id===obj.id);if(i<0)S[col].push(obj);else S[col][i]=obj;schedule();
   if(db){const body=JSON.parse(JSON.stringify(obj));delete body.id;enq(col+'/'+obj.id,()=>db.collection(col).doc(obj.id).set(body))}else saveLocal();return obj}
 function del(col,id){S[col]=S[col].filter(x=>x.id!==id);schedule();if(db)enq(col+'/'+id,()=>db.collection(col).doc(id).delete());else saveLocal()}
@@ -543,7 +541,7 @@ V.ayarlar=()=>{const c=CFG();const sec=SECS.find(x=>x[0]===setSec);
   if(setSec==='ekip'){const U=[...S.users].sort((a,b)=>(a.role!=='admin')-(b.role!=='admin'));return `${head}<section class="card"><div class="ch"><h2>Kullanıcılar</h2><button class="btn sm pri" data-act="invite">${ic('uplus')} Kullanıcı davet et</button></div><div class="cb">${U.map(u=>`<div class="row" style="cursor:default"><span class="av">${esc(ini(u.name||u.email))}</span><div class="rmain"><b>${esc(u.name||'—')}${u.id===me?' (siz)':''}</b><span>${esc(u.email||'')}</span></div><span class="tag t-${u.active===false?'bad':u.role==='admin'?'warn':'info'}">${u.active===false?'Pasif':u.role==='admin'?'Yönetici':'Personel'}</span>${u.id!==me?`<button class="btn sm ghost" data-act="uedit" data-id="${esc(u.id)}">${ic('edit')}</button>`:''}</div>`).join('')||'<p class="note">Kullanıcı yok.</p>'}
   ${S.invites.length?`<div class="ng" style="margin:14px 0 4px">Bekleyen davetler</div>${S.invites.map(v=>`<div class="row" style="cursor:default"><div class="rmain"><b>${esc(v.name||v.id)}</b><span>${esc(v.id)} · ${v.role==='admin'?'Yönetici':'Personel'}</span></div><button class="btn sm badb" data-act="uninvite" data-id="${esc(v.id)}">Geri al</button></div>`).join('')}`:''}</div></section>
   <section class="card" style="margin-top:14px"><div class="cb" style="display:grid;gap:8px;max-width:70ch"><p><b>Nasıl çalışır:</b> “Kullanıcı davet et” ile personelin e-postasını ve yetkisini girin. Personel PowerX adresini açıp <b>Hesap oluştur</b> der, aynı e-postayla kendi şifresini belirler; davet otomatik eşleşir.</p><div class="dt"><div><span>Yönetici</span><b>Her şeyi görür; kasa onaylar, ayarları değiştirir</b></div><div><span>Personel</span><b>İş, randevu, müşteri, stok, garanti; kasaya girdiği kayıt onaya düşer. Kasa bakiyesi, hakediş, raporlar ve ayarlar gizli</b></div></div><p class="note">İşten ayrılan kişiyi “Pasif” yapın; hesabı anında kilitlenir.</p></div></section>`}
-  return `${head}<section class="card"><div class="cb" style="display:grid;gap:12px"><p class="note">Veri durumu: <b>${db?'Firebase bulut veritabanı (tüm cihazlarda aynı, her değişiklik anında kaydedilir)':'Bu tarayıcıda yerel (deneme modu)'}</b> · ${S.jobs.length} iş, ${S.customers.length} müşteri, ${S.txns.length} kasa hareketi, ${S.staff.length} personel.</p>
+  return `${head}<section class="card"><div class="cb" style="display:grid;gap:12px"><p class="note">Veri durumu: <b>${db?'Supabase bulut veritabanı (tüm cihazlarda aynı, her değişiklik anında kaydedilir)':'Bu tarayıcıda yerel (deneme modu)'}</b> · ${S.jobs.length} iş, ${S.customers.length} müşteri, ${S.txns.length} kasa hareketi, ${S.staff.length} personel.</p>
   <div class="btns"><button class="btn" data-act="export">${ic('dl')} Yedek indir</button><button class="btn ghost" data-act="exportcopy">${ic('copy')} Yedeği kopyala</button><button class="btn ghost" data-act="import">Yedekten geri yükle</button><button class="btn ghost" data-act="theme">${ic('moon')} Tema: ${{light:'Açık',dark:'Koyu','':'Cihaza göre'}[theme]}</button></div></div></section>`};
 const catRow=s=>`<div class="svc" style="grid-template-columns:minmax(0,1fr) 110px 70px 44px"><input class="cn" value="${esc(s.name)}" placeholder="Hizmet adı" aria-label="Hizmet adı"><input class="cp" type="number" value="${esc(s.price)}" aria-label="Fiyat"><input class="cw" type="number" value="${esc(s.w)}" aria-label="Garanti yılı"><button type="button" class="ib" data-act="rowdel" aria-label="Sil">${ic('trash')}</button></div>`;
 
@@ -712,7 +710,9 @@ async function importData(o){if(o&&o.jobs&&o.finance&&(o.marka||o.serviceCatalog
   if(!items.length){toast('Yedekte kayıt bulunamadı');return}
   const bar=modal('Yedek yükleniyor',`<p id="impst">0 / ${items.length} kayıt</p><div style="height:12px;border-radius:9px;background:var(--track);overflow:hidden"><i id="impbar" style="display:block;height:100%;width:0;background:var(--pri)"></i></div><p class="note">Sayfayı kapatmayın.</p>`);
   let n=0;const lg=items.find(([c,x])=>c==='meta'&&x.id==='log');if(lg){const cur=(S.meta.find(m=>m.id==='log')||{}).items||[];const seen=new Set(cur.map(i=>i.at+i.t));lg[1]={...lg[1],items:[...cur,...lg[1].items.filter(i=>!seen.has(i.at+i.t))].sort((a,b)=>b.at-a.at).slice(0,300)}}
-  for(const [c,x] of items){put(c,{...x});if(db){try{await Q[c+'/'+x.id]}catch(_){}}n++;if(n%10===0||n===items.length){const a=$('#impst'),b=$('#impbar');if(a)a.textContent=`${n} / ${items.length} kayıt`;if(b)b.style.width=(n/items.length*100)+'%'}}
+  const prog=k=>{const a=$('#impst'),b=$('#impbar');if(a)a.textContent=`${k} / ${items.length} kayıt`;if(b)b.style.width=(k/items.length*100)+'%'};
+  if(db&&db.bulk){for(const [c,x] of items){const i=S[c].findIndex(y=>y.id===x.id);if(i<0)S[c].push({...x});else S[c][i]={...x}}schedule();try{await db.bulk(items,prog);n=items.length}catch(e){fail(e);closeM();return}}
+  else for(const [c,x] of items){put(c,{...x});if(db){try{await Q[c+'/'+x.id]}catch(_){}}n++;if(n%10===0||n===items.length){const a=$('#impst'),b=$('#impbar');if(a)a.textContent=`${n} / ${items.length} kayıt`;if(b)b.style.width=(n/items.length*100)+'%'}}
   closeM();log(`Yedek yüklendi: ${n} kayıt`);toast(n+' kayıt yüklendi');go('anasayfa')}
 const saveFile=(name,data,type='application/json')=>{try{const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return true}catch(e){return false}};
 const backup=()=>{const o={};COLS.forEach(c=>o[c]=S[c]);return JSON.stringify({powerx:1,at:new Date().toISOString(),...o})};
@@ -769,7 +769,7 @@ const A={
   exportcopy:()=>copy(backup()),
   export:()=>{if(saveFile(`powerx-yedek-${today()}.json`,backup())){try{localStorage.setItem('px-lastbk',Date.now())}catch(_){}toast('Yedek indirildi');schedule()}else copy(backup())},
   logout:()=>ask('Çıkış yapılsın mı?',()=>auth&&auth.signOut(),'Çıkış yap'),
-  invite:()=>inviteForm(),uninvite:e=>{if(db)db.collection('invites').doc(e.dataset.id).delete().catch(fail)},uedit:e=>userForm(S.users.find(u=>u.id===e.dataset.id)),
+  invite:()=>inviteForm(),uninvite:e=>{if(sb)sb.from('invites').delete().eq('email',e.dataset.id).then(({error})=>{if(error)fail(nerr(error));else loadInvites()})},uedit:e=>userForm(S.users.find(u=>u.id===e.dataset.id)),
   theme:()=>{const cur=theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');theme=cur==='dark'?'light':'dark';try{localStorage.setItem('px-theme',theme)}catch(_){}applyTheme();render()},
   setsec:e=>{setSec=e.dataset.k||null;render();scrollTo(0,0)},
   liadd:e=>{const b=document.querySelector(`[data-list=${e.dataset.l}]`);b.insertAdjacentHTML('beforeend',liRow());b.lastElementChild.querySelector('input').focus()},
@@ -806,42 +806,59 @@ document.addEventListener('submit',e=>{if(e.target.id!=='setf')return;e.preventD
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();$('#sheet').hidden=true;$('#res').hidden=true}});
 addEventListener('hashchange',()=>{setSec=null;render();scrollTo(0,0)});
 
-/* ---------- giriş & başlat ---------- */
+/* ---------- giriş & başlat (Supabase) ---------- */
+let sb=null,chan=null,hiddenAt=0,myEmail='';
+const nerr=e=>({code:e&&(e.code==='42501'||/row-level security|permission denied/i.test(e.message||''))?'permission-denied':(e&&e.code)||'unavailable',message:e&&e.message});
+const mkDb=()=>({collection:c=>({doc:id=>({
+    set:async body=>{const {error}=await sb.from('docs').upsert({col:c,id,data:body,updated_at:new Date().toISOString()});if(error)throw nerr(error)},
+    delete:async()=>{const {error}=await sb.from('docs').delete().eq('col',c).eq('id',id);if(error)throw nerr(error)}})}),
+  bulk:async(items,prog)=>{for(let k=0;k<items.length;k+=200){const rows=items.slice(k,k+200).map(([c,x])=>{const d={...x};delete d.id;return{col:c,id:x.id,data:JSON.parse(JSON.stringify(d)),updated_at:new Date().toISOString()}});const {error}=await sb.from('docs').upsert(rows);if(error)throw nerr(error);prog&&prog(Math.min(items.length,k+200))}}});
+auth={currentUser:null,signOut:()=>sb&&sb.auth.signOut()};
 const gate=(html)=>{const g=$('#gate');g.innerHTML=`<div class="gbox"><div class="brand" style="padding:0 0 4px"><div class="logo"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><span>Power<b>X</b></span></div>${html}</div>`;g.hidden=false};
-const ERR={'auth/invalid-credential':'E-posta veya şifre hatalı.','auth/wrong-password':'E-posta veya şifre hatalı.','auth/user-not-found':'Bu e-postayla hesap yok. “Hesap oluştur” deyin.','auth/email-already-in-use':'Bu e-postayla hesap var; giriş yapın.','auth/weak-password':'Şifre en az 6 karakter olmalı.','auth/invalid-email':'E-posta geçersiz.','auth/too-many-requests':'Çok fazla deneme; biraz bekleyin.','auth/network-request-failed':'İnternet bağlantısı yok.'};
-function loginScreen(msg=''){gate(`<h1 style="font-size:28px">Giriş yap</h1><form id="lf" style="display:grid;gap:12px"><label>E-posta<input name="e" type="email" autocomplete="username" required></label><label>Şifre<input name="p" type="password" autocomplete="current-password" required minlength="6"></label><div class="err" id="lerr">${esc(msg)}</div><button class="btn pri">Giriş yap</button><button type="button" class="btn ghost" id="lsignup">Hesap oluştur (ilk kurulum / davetli personel)</button><button type="button" class="btn sm ghost" id="lreset">Şifremi unuttum</button></form>`);
-  const f=$('#lf'),er=$('#lerr'),E=x=>er.textContent=ERR[x.code]||x.message;
-  f.onsubmit=e=>{e.preventDefault();er.textContent='';auth.signInWithEmailAndPassword(f.e.value.trim(),f.p.value).catch(E)};
-  $('#lsignup').onclick=()=>{if(!f.reportValidity())return;er.textContent='';auth.createUserWithEmailAndPassword(f.e.value.trim(),f.p.value).catch(E)};
-  $('#lreset').onclick=()=>{if(!f.e.value.trim()){er.textContent='Önce e-postanızı yazın.';return}auth.sendPasswordResetEmail(f.e.value.trim()).then(()=>{er.style.color='var(--ok)';er.textContent='Şifre sıfırlama e-postası gönderildi.'}).catch(E)}}
-function setupScreen(){gate(`<h1 style="font-size:26px">Firebase bağlantısı</h1><p class="note">Bu PowerX henüz bir veritabanına bağlı değil. Firebase konsolundaki <b>Proje ayarları › Uygulamalarınız › Web uygulaması › firebaseConfig</b> bloğunu buraya yapıştırın. Kalıcı olması için aynı bilgiyi <b>firebase-config.js</b> dosyasına da yazın (KURULUM rehberi).</p><textarea id="fbc" rows="9" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;font:14px monospace;background:var(--soft)" placeholder="apiKey: &quot;...&quot;, authDomain: &quot;...&quot;, projectId: &quot;...&quot;, ..."></textarea><div class="err" id="ferr"></div><button class="btn pri" id="fbok">Bağlan</button><a class="btn ghost" href="?yerel">Firebase olmadan dene (yalnız bu cihaz)</a>`);
-  $('#fbok').onclick=()=>{const t=$('#fbc').value;const o={};for(const k of ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId']){const m=t.match(new RegExp(k+'["\']?\\s*:\\s*["\']([^"\']+)["\']'));if(m)o[k]=m[1]}if(!o.apiKey||!o.projectId){$('#ferr').textContent='apiKey ve projectId bulunamadı.';return}try{localStorage.setItem('px-fb',JSON.stringify(o))}catch(_){}location.reload()}}
-function stopSubs(){unsubs.forEach(u=>{try{u()}catch(_){}});unsubs=[];db=null;COLS.forEach(c=>S[c]=[]);S.users=[];S.invites=[]}
-async function afterLogin(u,fdb){gate(`<p>Hesap kontrol ediliyor…</p>`);const ref=fdb.collection('users').doc(u.uid);let snap;try{snap=await ref.get()}catch(e){snap=null}
-  const email=(u.email||'').toLowerCase();
-  if(!snap||!snap.exists){
-    try{const b=fdb.batch();b.set(ref,{email,name:email.split('@')[0].toUpperCase(),role:'admin',active:true,createdAt:Date.now()});b.set(fdb.collection('setup').doc('owner'),{uid:u.uid,at:Date.now()});await b.commit();snap=await ref.get()}catch(e){
-      try{const inv=await fdb.collection('invites').doc(email).get();if(inv.exists){const v=inv.data();await ref.set({email,name:v.name||email,role:v.role==='admin'?'admin':'staff',active:true,named:true,createdAt:Date.now()});await fdb.collection('invites').doc(email).delete().catch(()=>{});snap=await ref.get()}}catch(e2){console.warn(e2)}}}
-  if(!snap||!snap.exists){gate(`<h1 style="font-size:24px">Yetki bekleniyor</h1><p>${esc(email)} için PowerX’te bir davet yok. Yöneticiden <b>Ayarlar › Ekip & Yetkiler › Kullanıcı davet et</b> ile bu e-postayı eklemesini isteyin, sonra tekrar giriş yapın.</p><button class="btn ghost" id="lo">Çıkış yap</button>`);$('#lo').onclick=()=>auth.signOut();return}
-  const me_=snap.data();if(me_.active===false){gate(`<h1 style="font-size:24px">Hesap pasif</h1><p>Bu hesap yönetici tarafından kapatılmış.</p><button class="btn ghost" id="lo">Çıkış yap</button>`);$('#lo').onclick=()=>auth.signOut();return}
-  me=u.uid;myRole=me_.role;canAdmin=me_.role==='admin';db=fdb;$('#gate').hidden=true;conn='wait';render();
-  const got=new Set();const timer=setTimeout(()=>{if(conn==='wait'){conn='slow';render()}},10000);
-  const sub=(c,need)=>unsubs.push(db.collection(c).onSnapshot(sn=>{S[c]=sn.docs.map(x=>({...x.data(),id:x.id}));if(need&&!sn.metadata.fromCache){got.add(c);if(got.size>=COLS.length&&conn!=='ok'){clearTimeout(timer);conn='ok'}}schedule()},err=>{console.warn(c,err);if(need){clearTimeout(timer);conn='err'}schedule()}));
-  COLS.forEach(c=>sub(c,true));sub('users');if(canAdmin)sub('invites');
-  unsubs.push(ref.onSnapshot(d=>{if(d.metadata.hasPendingWrites||d.metadata.fromCache)return;const x=d.data();if(!d.exists||x?.active===false){stopSubs();gate(`<h1 style="font-size:24px">Hesap pasif</h1><p>Bu hesap yönetici tarafından kapatıldı.</p><button class="btn ghost" id="lo">Çıkış yap</button>`);$('#lo').onclick=()=>auth.signOut();return}if(x.role!==myRole){location.reload()}},()=>{}));
-  addEventListener('online',()=>{if(conn!=='ok'){conn='ok';render()}});addEventListener('offline',()=>{conn='slow';render()});
-  if(!me_.named)setTimeout(()=>{if(!S.users.find(x=>x.id===me)?.named)nameForm()},1500)}
-function nameForm(){const u=S.users.find(x=>x.id===me)||{};modal('Hoş geldiniz',`<p>Aktivite logunda ve kasa kayıtlarında görünecek adınızı yazın.</p><label>Ad soyad<input name="n" value="${esc(u.name||'')}" required></label>`,d=>{if(!d.n.trim())return false;db.collection('users').doc(me).update({name:up(d.n),named:true}).catch(fail)})}
-function inviteForm(){modal('Kullanıcı davet et',`<div class="fg"><label>E-posta<input name="e" type="email" required></label><label>Ad soyad<input name="n" required></label><label>Yetki<select name="r"><option value="staff">Personel</option><option value="admin">Yönetici</option></select></label></div><p class="note">Davet edilen kişi PowerX adresini açıp bu e-postayla “Hesap oluştur” demeli.</p>`,d=>{const e=d.e.trim().toLowerCase();if(!e.includes('@')){toast('E-posta girin');return false}db.collection('invites').doc(e).set({name:up(d.n),role:d.r,by:me,at:Date.now()}).then(()=>{log('Kullanıcı davet edildi: '+e);toast('Davet oluşturuldu; adresi kişiye gönderin')}).catch(fail)},'Davet et')}
-function userForm(u){if(!u)return;modal('Kullanıcı · '+(u.email||''),`<div class="fg"><label>Ad soyad<input name="n" value="${esc(u.name||'')}"></label><label>Yetki<select name="r"><option value="staff" ${u.role!=='admin'?'selected':''}>Personel</option><option value="admin" ${u.role==='admin'?'selected':''}>Yönetici</option></select></label><label>Durum<select name="a"><option value="1">Aktif</option><option value="0" ${u.active===false?'selected':''}>Pasif (giriş kapalı)</option></select></label></div>`,d=>{db.collection('users').doc(u.id).update({name:up(d.n),role:d.r,active:d.a==='1'}).then(()=>{log(`Kullanıcı güncellendi: ${u.email} · ${d.r==='admin'?'Yönetici':'Personel'} · ${d.a==='1'?'Aktif':'Pasif'}`);toast('Kaydedildi')}).catch(fail)})}
+const ERR=m=>/invalid login/i.test(m)?'E-posta veya şifre hatalı.':/not confirmed/i.test(m)?'E-postanıza gelen onay bağlantısına tıklayın, sonra giriş yapın.':/already registered|already exists/i.test(m)?'Bu e-postayla hesap var; giriş yapın.':/at least 6|password should/i.test(m)?'Şifre en az 6 karakter olmalı.':/rate limit|too many/i.test(m)?'Çok fazla deneme; biraz bekleyin.':/fetch|network/i.test(m)?'İnternet bağlantısı yok.':/invalid.*email|email.*invalid/i.test(m)?'E-posta geçersiz.':m;
+const here=()=>location.origin+location.pathname;
+function loginScreen(msg='',ok=false){gate(`<h1 style="font-size:28px">Giriş yap</h1><form id="lf" style="display:grid;gap:12px"><label>E-posta<input name="e" type="email" autocomplete="username" required></label><label>Şifre<input name="p" type="password" autocomplete="current-password" required minlength="6"></label><div class="err" id="lerr" style="${ok?'color:var(--ok)':''}">${esc(msg)}</div><button class="btn pri">Giriş yap</button><button type="button" class="btn ghost" id="lsignup">Hesap oluştur (ilk kurulum / davetli personel)</button><button type="button" class="btn sm ghost" id="lreset">Şifremi unuttum</button></form>`);
+  const f=$('#lf'),er=$('#lerr'),E=x=>{er.style.color='';er.textContent=ERR((x&&x.message)||String(x))};
+  f.onsubmit=async e=>{e.preventDefault();er.textContent='Giriş yapılıyor…';const {error}=await sb.auth.signInWithPassword({email:f.e.value.trim(),password:f.p.value});if(error)E(error)};
+  $('#lsignup').onclick=async()=>{if(!f.reportValidity())return;er.textContent='Hesap oluşturuluyor…';const {data,error}=await sb.auth.signUp({email:f.e.value.trim(),password:f.p.value,options:{emailRedirectTo:here()}});if(error)return E(error);if(!data.session){er.style.color='var(--ok)';er.textContent='Onay e-postası gönderildi. E-postanızdaki bağlantıya tıklayın; PowerX açılınca giriş yapın.'}};
+  $('#lreset').onclick=async()=>{if(!f.e.value.trim()){er.textContent='Önce e-postanızı yazın.';return}const {error}=await sb.auth.resetPasswordForEmail(f.e.value.trim(),{redirectTo:here()});if(error)return E(error);er.style.color='var(--ok)';er.textContent='Şifre sıfırlama e-postası gönderildi.'}}
+function newPassScreen(){gate(`<h1 style="font-size:26px">Yeni şifre</h1><form id="np" style="display:grid;gap:12px"><label>Yeni şifre<input name="p" type="password" autocomplete="new-password" required minlength="6"></label><div class="err" id="nerr"></div><button class="btn pri">Şifreyi kaydet</button></form>`);
+  $('#np').onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.updateUser({password:e.target.p.value});if(error){$('#nerr').textContent=ERR(error.message);return}const {data}=await sb.auth.getSession();if(data.session)afterLogin(data.session.user)}}
+function setupScreen(){gate(`<h1 style="font-size:26px">Supabase bağlantısı</h1><p class="note">Bu PowerX henüz bir veritabanına bağlı değil. Supabase › <b>Project Settings › API</b> sayfasındaki <b>Project URL</b> ve <b>anon public</b> anahtarını girin. Kalıcı olması için aynı bilgileri <b>supabase-config.js</b> dosyasına da yazın.</p><label>Project URL<input id="su" placeholder="https://xxxx.supabase.co"></label><label>anon public key<textarea id="sk" rows="4" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;font:13px monospace;background:var(--soft)"></textarea></label><div class="err" id="ferr"></div><button class="btn pri" id="sbok">Bağlan</button><a class="btn ghost" href="?yerel">Veritabanı olmadan dene (yalnız bu cihaz)</a>`);
+  $('#sbok').onclick=()=>{const u=$('#su').value.trim().replace(/\/+$/,''),k=$('#sk').value.trim();if(!/^https:\/\/.+/.test(u)||k.length<30){$('#ferr').textContent='URL veya anahtar eksik.';return}try{localStorage.setItem('px-sb',JSON.stringify({url:u,key:k}))}catch(_){}location.reload()}}
+function stopSubs(){if(chan){try{sb.removeChannel(chan)}catch(_){}chan=null}db=null;me='';COLS.forEach(c=>S[c]=[]);S.users=[];S.invites=[]}
+const mapU=p=>({id:p.id,email:p.email,name:p.name,role:p.role,active:p.active,named:p.named});
+async function loadInvites(){if(!canAdmin)return;const {data}=await sb.from('invites').select('*');S.invites=(data||[]).map(v=>({...v,id:v.email}));schedule()}
+async function loadAll(){const rows=[];for(let f=0;;f+=1000){const {data,error}=await sb.from('docs').select('col,id,data').range(f,f+999);if(error)throw nerr(error);rows.push(...data);if(data.length<1000)break}
+  const N={};COLS.forEach(c=>N[c]=[]);rows.forEach(r=>{if(N[r.col])N[r.col].push({...r.data,id:r.id})});COLS.forEach(c=>S[c]=N[c]);
+  const {data:p}=await sb.from('profiles').select('*');S.users=(p||[]).map(mapU);await loadInvites();schedule()}
+function lockMe(txt){stopSubs();gate(`<h1 style="font-size:24px">${txt[0]}</h1><p>${txt[1]}</p><button class="btn ghost" id="lo">Çıkış yap</button>`);$('#lo').onclick=()=>sb.auth.signOut()}
+async function afterLogin(u){if(me===u.id&&db)return;gate(`<p>Hesap kontrol ediliyor…</p>`);myEmail=(u.email||'').toLowerCase();auth.currentUser={email:myEmail};
+  const get=()=>sb.from('profiles').select('*').eq('id',u.id).maybeSingle();let {data:p}=await get();
+  if(!p){await sb.rpc('px_claim_invite');({data:p}=await get())}
+  if(!p)return lockMe(['Yetki bekleniyor',`${esc(myEmail)} için PowerX’te bir davet yok. Yöneticiden <b>Ayarlar › Ekip & Yetkiler › Kullanıcı davet et</b> ile bu e-postayı eklemesini isteyin, sonra tekrar giriş yapın.`]);
+  if(!p.active)return lockMe(['Hesap pasif','Bu hesap yönetici tarafından kapatılmış.']);
+  me=u.id;myRole=p.role;canAdmin=p.role==='admin';db=mkDb();conn='wait';$('#gate').hidden=true;render();
+  try{await loadAll();conn='ok'}catch(e){console.warn(e);conn='err'}render();
+  let first=true;
+  chan=sb.channel('px-'+me).on('postgres_changes',{event:'*',schema:'public',table:'docs'},pl=>{const r=(pl.new&&pl.new.col)?pl.new:pl.old;if(!r||!S[r.col])return;
+      if(pl.eventType==='DELETE')S[r.col]=S[r.col].filter(x=>x.id!==r.id);else{const o={...pl.new.data,id:pl.new.id};const i=S[r.col].findIndex(x=>x.id===o.id);if(i<0)S[r.col].push(o);else S[r.col][i]=o}schedule()})
+    .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},pl=>{const r=pl.new&&pl.new.id?pl.new:pl.old;if(!r)return;if(r.id===me){if(pl.eventType==='DELETE'||r.active===false)return lockMe(['Hesap pasif','Bu hesap yönetici tarafından kapatıldı.']);if(r.role!==myRole)return location.reload()}
+      if(pl.eventType==='DELETE')S.users=S.users.filter(x=>x.id!==r.id);else{const i=S.users.findIndex(x=>x.id===r.id);if(i<0)S.users.push(mapU(r));else S.users[i]=mapU(r)}schedule()})
+    .subscribe(st=>{if(st==='SUBSCRIBED'){if(!first)loadAll().then(()=>{conn='ok';render()}).catch(()=>{});first=false;if(conn!=='err'){conn='ok';render()}}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){if(db){conn='slow';render()}}});
+  if(!p.named)setTimeout(nameForm,800)}
+function nameForm(){const u=S.users.find(x=>x.id===me)||{};modal('Hoş geldiniz',`<p>Aktivite logunda ve kasa kayıtlarında görünecek adınızı yazın.</p><label>Ad soyad<input name="n" value="${esc(u.name||'')}" required></label>`,d=>{if(!d.n.trim())return false;sb.rpc('px_set_my_name',{n:d.n}).then(({error})=>{if(error)fail(nerr(error));else loadAll()})})}
+function inviteForm(){modal('Kullanıcı davet et',`<div class="fg"><label>E-posta<input name="e" type="email" required></label><label>Ad soyad<input name="n" required></label><label>Yetki<select name="r"><option value="staff">Personel</option><option value="admin">Yönetici</option></select></label></div><p class="note">Davet edilen kişi PowerX adresini açıp bu e-postayla “Hesap oluştur” demeli.</p>`,d=>{const e=d.e.trim().toLowerCase();if(!e.includes('@')){toast('E-posta girin');return false}sb.from('invites').upsert({email:e,name:up(d.n),role:d.r,created_by:me}).then(({error})=>{if(error)return fail(nerr(error));log('Kullanıcı davet edildi: '+e);toast('Davet oluşturuldu; adresi kişiye gönderin');loadInvites()})},'Davet et')}
+function userForm(u){if(!u)return;modal('Kullanıcı · '+(u.email||''),`<div class="fg"><label>Ad soyad<input name="n" value="${esc(u.name||'')}"></label><label>Yetki<select name="r"><option value="staff" ${u.role!=='admin'?'selected':''}>Personel</option><option value="admin" ${u.role==='admin'?'selected':''}>Yönetici</option></select></label><label>Durum<select name="a"><option value="1">Aktif</option><option value="0" ${u.active===false?'selected':''}>Pasif (giriş kapalı)</option></select></label></div>`,d=>{sb.from('profiles').update({name:up(d.n),role:d.r,active:d.a==='1'}).eq('id',u.id).then(({error})=>{if(error)return fail(nerr(error));log(`Kullanıcı güncellendi: ${u.email} · ${d.r==='admin'?'Yönetici':'Personel'} · ${d.a==='1'?'Aktif':'Pasif'}`);toast('Kaydedildi');loadAll()})})}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(db&&Date.now()-hiddenAt>60000)loadAll().then(()=>{conn='ok';render()}).catch(()=>{conn='slow';render()})});
+addEventListener('online',()=>{if(db)loadAll().then(()=>{conn='ok';render()}).catch(()=>{})});addEventListener('offline',()=>{if(db){conn='slow';render()}});
 async function init(){render();
   const local=new URLSearchParams(location.search).has('yerel');
-  let cfg=window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?window.FIREBASE_CONFIG:null;if(!cfg){try{cfg=JSON.parse(localStorage.getItem('px-fb')||'null')}catch(_){}}
-  if(local||!window.firebase){loadLocal();conn='local';render();if(!local&&!window.firebase)toast('Firebase yüklenemedi; internet bağlantısını kontrol edin');return}
+  let cfg=window.SUPABASE_URL&&window.SUPABASE_ANON_KEY?{url:window.SUPABASE_URL,key:window.SUPABASE_ANON_KEY}:null;if(!cfg){try{cfg=JSON.parse(localStorage.getItem('px-sb')||'null')}catch(_){}}
+  if(local||!window.supabase){loadLocal();conn='local';render();if(!local&&!window.supabase)toast('Bağlantı kütüphanesi yüklenemedi; interneti kontrol edin');return}
   if(!cfg){setupScreen();return}
-  firebase.initializeApp(cfg);auth=firebase.auth();const fdb=firebase.firestore();
-  if(window.FIREBASE_EMULATOR){auth.useEmulator('http://127.0.0.1:9099');fdb.useEmulator('127.0.0.1',8080)}else{try{await fdb.enablePersistence({synchronizeTabs:true})}catch(_){}}
-  auth.onAuthStateChanged(u=>{stopSubs();if(!u){canAdmin=true;loginScreen();return}afterLogin(u,fdb)})}
+  sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>{if(ev==='PASSWORD_RECOVERY')return newPassScreen();if(ev==='TOKEN_REFRESHED'||ev==='USER_UPDATED')return;const u=session&&session.user;if(!u){stopSubs();canAdmin=true;auth.currentUser=null;loginScreen();return}afterLogin(u)},0)})}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 init();
 }
