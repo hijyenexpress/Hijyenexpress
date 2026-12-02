@@ -1,7 +1,4 @@
-// PowerX — Supabase bağlantı bilgileri
-// Supabase › Project Settings › API (ya da "Data API") sayfasından:
-//   Project URL        → SUPABASE_URL
-//   anon public key    → SUPABASE_ANON_KEY   (service_role anahtarını ASLA buraya yazmayın)
-// Bu iki bilgi gizli değildir; güvenliği kurulum.sql içindeki kurallar sağlar.
-window.SUPABASE_URL = "";
-window.SUPABASE_ANON_KEY = "";
+// PowerX — Supabase bağlantı bilgileri (gizli değildir; güvenliği kurulum.sql içindeki kurallar sağlar)
+// service_role / secret anahtarını ASLA buraya yazmayın.
+window.SUPABASE_URL = "https://ienrcsxdmapxoinhkcks.supabase.co";
+window.SUPABASE_ANON_KEY = "sb_publishable_vsZqL5CQunL0nZOh8kSV4w_XCCjfIQZ";

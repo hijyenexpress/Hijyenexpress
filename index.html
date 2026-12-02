@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="supabase-config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -841,7 +841,7 @@ async function afterLogin(u){if(me===u.id&&db)return;gate(`<p>Hesap kontrol edil
   me=u.id;myRole=p.role;canAdmin=p.role==='admin';db=mkDb();conn='wait';$('#gate').hidden=true;render();
   try{await loadAll();conn='ok'}catch(e){console.warn(e);conn='err'}render();
   let first=true;
-  chan=sb.channel('px-'+me).on('postgres_changes',{event:'*',schema:'public',table:'docs'},pl=>{const r=(pl.new&&pl.new.col)?pl.new:pl.old;if(!r||!S[r.col])return;
+  chan=sb.channel('px-'+me+'-'+Date.now()).on('postgres_changes',{event:'*',schema:'public',table:'docs'},pl=>{const r=(pl.new&&pl.new.col)?pl.new:pl.old;if(!r||!S[r.col])return;
       if(pl.eventType==='DELETE')S[r.col]=S[r.col].filter(x=>x.id!==r.id);else{const o={...pl.new.data,id:pl.new.id};const i=S[r.col].findIndex(x=>x.id===o.id);if(i<0)S[r.col].push(o);else S[r.col][i]=o}schedule()})
     .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},pl=>{const r=pl.new&&pl.new.id?pl.new:pl.old;if(!r)return;if(r.id===me){if(pl.eventType==='DELETE'||r.active===false)return lockMe(['Hesap pasif','Bu hesap yönetici tarafından kapatıldı.']);if(r.role!==myRole)return location.reload()}
       if(pl.eventType==='DELETE')S.users=S.users.filter(x=>x.id!==r.id);else{const i=S.users.findIndex(x=>x.id===r.id);if(i<0)S.users.push(mapU(r));else S.users[i]=mapU(r)}schedule()})
